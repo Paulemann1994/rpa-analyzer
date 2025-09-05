@@ -15,6 +15,40 @@ from typing import Dict, Tuple, Optional
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
+# --- Simple App Login (nur für Demo, kein Produktions-Auth) ---
+# Nutzer aus Cloud-Secrets laden (oder leer, wenn keine gesetzt sind)
+USERS = dict(st.secrets.get("USERS", {}))  # erwartet: { "user": "pass", ... }
+
+# Optionaler Fallback: Einzel-User über Secrets/ENV (wenn du willst)
+APP_USER = st.secrets.get("APP_USER", os.getenv("APP_USER"))
+APP_PASS = st.secrets.get("APP_PASSWORD", os.getenv("APP_PASSWORD"))
+if APP_USER and APP_PASS and APP_USER not in USERS:
+    USERS[APP_USER] = str(APP_PASS)
+
+def _login_gate():
+    """Zeigt Login nur, wenn mindestens 1 User konfiguriert ist."""
+    if not USERS:
+        # Kein Login konfiguriert -> Demo ohne Schutz (z. B. lokal)
+        return
+    if "auth_ok" not in st.session_state:
+        st.session_state.auth_ok = False
+
+    if not st.session_state.auth_ok:
+        st.title("🔒 Zugang")
+        col1, col2 = st.columns([1,1])
+        with col1:
+            u = st.text_input("Benutzername")
+        with col2:
+            p = st.text_input("Passwort", type="password")
+        if st.button("Anmelden", type="primary", use_container_width=True):
+            if u in USERS and str(USERS[u]) == str(p):
+                st.session_state.auth_ok = True
+            else:
+                st.error("Ungültige Anmeldedaten.")
+        st.stop()  # verhindert, dass die App ohne Login rendert
+
+_login_gate()
+# --- ab hier läuft deine App normal weiter ---
 
 # Optional: OpenAI für Kurzbegründung / Risikoableitung
 try:
@@ -22,6 +56,8 @@ try:
     _openai_available = True
 except Exception:
     _openai_available = False
+
+
 
 # ----------------------- Utility & Domain Logic -----------------------
 DIMENSIONS = [
